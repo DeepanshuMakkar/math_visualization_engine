@@ -1,0 +1,13 @@
+
+
+ASL Coordinate System
+
+The coordinate system is defined w.r.t front axel of the car 
+
+ The "X-axis" - goes positive from front axel to the "back" of the car (negative forwards) 
+ The "Y-axis" - goes positive from front axel to the "right" of the car (negative leftwards)
+ The "Z-axis" - goes positive from front axel to the "upside to the sky" w.r.t car (negative downwards)
+
+When seen as if driving the vehicle forward
+ Orientation is normally described as Z1-X-Z2 angles
+
