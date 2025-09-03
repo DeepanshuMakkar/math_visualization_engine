@@ -4,7 +4,6 @@
 
 #include "grid_builders.h"
 
-
 #include <typeinfo>
 
 #include "shader_utils.h"
@@ -73,10 +72,6 @@ Mesh GridBuilder::drawGrid()
     //  Y = 2 (-----)  - 1 
     //         1000
 
-    std::cout << "Num Vertical Divisions" << mVerticalDivisions << std::endl;
-    std::cout << "Num Horizontal Divisions" << mHorizontalDivisions << std::endl;
-
-
     float vert_value_x;
     for(float x = 0; x < mVerticalDivisions; ++x)
     {
@@ -111,7 +106,6 @@ Mesh GridBuilder::drawGrid()
                 
         vert_value_y = (2 * ( y / mVerticalDivisions)) - 1;
 
-
         // X0, Y0
         // X coordinate should be top left that is -0.5
         gridMesh.vertices.push_back(min_ndc);
@@ -133,9 +127,9 @@ Mesh GridBuilder::drawGrid()
 
     }
 
-
-
     return gridMesh;
 }
+
+
 
 

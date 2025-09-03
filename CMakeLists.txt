@@ -14,6 +14,7 @@ add_executable(${PROJECT_NAME}
     src/run/main.cpp
     src/ogl/core/shader_utils.cpp
     src/builders/grid_builder.cpp
+    src/builders/vector_builder.cpp
     
 )
 

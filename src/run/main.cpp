@@ -9,6 +9,7 @@
 #include "shader_utils.h"
 
 #include "grid_builders.h"
+#include "vector_builder.h"
 
 #include "shader_utils.h"
 
@@ -67,22 +68,33 @@ int main()
 
     
     GridConfig gridConfigBackground{
-        .gridColor  = {0.5f, 0.5f, 0.5f, 1.0f},
+        .gridColor  = {0.5f, 0.5f, 0.5f, 0.4f},
         .verticalDivisions = 60,
         .horizontalDivisions = 60, 
         .dim    = Dim::twoDim
 
     };
     GridConfig gridConfigForeground{
-        .gridColor  = {1.0f, 0.0f, 0.0f, 1.0f},
+        .gridColor  = {0.0f, 0.0f, 1.0f, 1.0f},
         .verticalDivisions = 30,
         .horizontalDivisions = 30, 
         .dim    = Dim::twoDim
 
     };
 
+    Vector vecOne{
+        .tail = {0.0f, 0.0f},
+        .head = {0.04f, 0.5f}
+    };
+
+
+
     GridBuilder gridRenderBackground(gridConfigBackground);
     GridBuilder gridRenderForeground(gridConfigForeground);
+    VectorBuilder vectorRender(vecOne);
+
+    Mesh vectorMesh = vectorRender.drawVectors();
+
 
     Mesh gridLineMeshBackground = gridRenderBackground.drawGrid();
     Mesh gridLineMeshForeground = gridRenderForeground.drawGrid();
@@ -97,7 +109,7 @@ int main()
     glBufferData(GL_ARRAY_BUFFER, gridLineMeshForeground.vertices.size() * sizeof(float), gridLineMeshForeground.vertices.data(), GL_STATIC_DRAW);
     
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO_fg);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, gridLineMeshForeground.indices.size() * sizeof(__uint32_t), gridLineMeshForeground.indices.data(), GL_STATIC_DRAW);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, gridLineMeshForeground.indices.size() * sizeof(uint32_t), gridLineMeshForeground.indices.data(), GL_STATIC_DRAW);
 
 
     // Attribute 0 -> Position Attribute
@@ -115,13 +127,28 @@ int main()
     glBufferData(GL_ARRAY_BUFFER, gridLineMeshBackground.vertices.size() * sizeof(float), gridLineMeshBackground.vertices.data(), GL_STATIC_DRAW);
     
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO_bg);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, gridLineMeshBackground.indices.size() * sizeof(__uint32_t), gridLineMeshBackground.indices.data(), GL_STATIC_DRAW);
-
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, gridLineMeshBackground.indices.size() * sizeof(uint32_t), gridLineMeshBackground.indices.data(), GL_STATIC_DRAW);
 
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
 
 
+    unsigned int VBO_vec, VAO_vec, EBO_vec;
+    glGenVertexArrays(1, &VAO_vec);
+    glGenBuffers(1, &VBO_vec);
+    glGenBuffers(1, &EBO_vec);
+    glBindVertexArray(VAO_vec);
+
+    glBindBuffer(GL_ARRAY_BUFFER, VBO_vec);
+    glBufferData(GL_ARRAY_BUFFER, vectorMesh.vertices.size() * sizeof(float), vectorMesh.vertices.data(), GL_STATIC_DRAW);
+    
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO_vec);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, vectorMesh.indices.size() * sizeof(uint32_t), vectorMesh.indices.data(), GL_STATIC_DRAW);
+
+
+    // Attribute 0 -> Position Attribute
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+    glEnableVertexAttribArray(0);
 
 
     // render loop
@@ -134,19 +161,37 @@ int main()
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
 
-        glDisable(GL_DEPTH_TEST);                 // grids are overlays
+        glDisable(GL_DEPTH_TEST);
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
         glUseProgram(shaderProgram);
 
-        glUniform4f(glGetUniformLocation(shaderProgram, "uColor"), 0.5f, 0.5f, 0.5f, 0.3f);
+        glUniform4f(glGetUniformLocation(shaderProgram, "uColor"), 
+                                        gridConfigBackground.gridColor[0], 
+                                        gridConfigBackground.gridColor[1], 
+                                        gridConfigBackground.gridColor[2], 
+                                        gridConfigBackground.gridColor[3]);
         glBindVertexArray(VAO_bg);
         glDrawElements(GL_LINES, (GLsizei)gridLineMeshBackground.indices.size(), GL_UNSIGNED_INT, 0);
         
-        glUniform4f(glGetUniformLocation(shaderProgram, "uColor"), 0.0f, 0.0f, 0.9f, 1.0f);
+        glUniform4f(glGetUniformLocation(shaderProgram, "uColor"), 
+                                        gridConfigForeground.gridColor[0], 
+                                        gridConfigForeground.gridColor[1], 
+                                        gridConfigForeground.gridColor[2], 
+                                        gridConfigForeground.gridColor[3]);
+
         glBindVertexArray(VAO_fg);
-        glDrawElements(GL_LINES, gridLineMeshForeground.indices.size(), GL_UNSIGNED_INT, 0);
+        glDrawElements(GL_LINES, (GLsizei)gridLineMeshForeground.indices.size(), GL_UNSIGNED_INT, 0);
+
+
+        glUniform4f(glGetUniformLocation(shaderProgram, "uColor"), 
+                                        1.0f, 
+                                        1.0f, 
+                                        1.0f, 
+                                        1.0f);
+        glBindVertexArray(VAO_vec);
+        glDrawElements(GL_LINES, vectorMesh.indices.size(), GL_UNSIGNED_INT, 0);
 
         glfwSwapBuffers(window);
         glfwPollEvents();
@@ -162,7 +207,11 @@ int main()
 
     glDeleteVertexArrays(1, &VAO_fg);
     glDeleteBuffers(1, &VBO_fg);
-    glDeleteBuffers(1, &EBO_bg);
+    glDeleteBuffers(1, &EBO_fg);
+
+    glDeleteVertexArrays(1, &VAO_vec);
+    glDeleteBuffers(1, &VBO_vec);
+    glDeleteBuffers(1, &EBO_vec);
 
     glDeleteProgram(shaderProgram);
 
