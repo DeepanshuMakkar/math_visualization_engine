@@ -62,9 +62,13 @@ int main()
     // Initate Shader Program
     // -------------------------------------------------------------
 
-    GLuint shaderProgram = ogl::core::createShaderProgramFromFiles(
+    GLuint gridProgram = ogl::core::createShaderProgramFromFiles(
         "../src/ogl/shader/transform.vert",
         "../src/ogl/shader/transform.frag");
+
+    GLuint vectorProgram = ogl::core::createShaderProgramFromFiles(
+        "../src/ogl/shader/vector.vert",
+        "../src/ogl/shader/vector.frag");
 
     
     GridConfig gridConfigBackground{
@@ -87,13 +91,40 @@ int main()
         .head = {0.04f, 0.5f}
     };
 
+    Vector vecTwo{
+        .tail = {0.0f, 0.0f},
+        .head = {0.05f, 0.2f}
+    };
+
+
+
+    Vector vecThree{
+        .tail = {vecOne.tail[0] + vecTwo.tail[0], vecOne.tail[1] + vecTwo.tail[1]},
+        .head = {vecOne.head[0] + vecTwo.head[0], vecOne.head[1] + vecTwo.head[1]},
+    };
+
+
+
 
 
     GridBuilder gridRenderBackground(gridConfigBackground);
     GridBuilder gridRenderForeground(gridConfigForeground);
-    VectorBuilder vectorRender(vecOne);
 
-    Mesh vectorMesh = vectorRender.drawVectors();
+    Mesh vectorMesh;
+    ColorRgba vec1Color{1.0f, 0.0f, 0.0f, 1.0f};
+    ColorRgba vec2Color{0.0f, 1.0f, 0.0f, 1.0f};
+    ColorRgba vec3Color{0.6f, 0.9f, 0.0f, 1.0f};
+
+
+    VectorBuilder vec1Mesh(vecOne, vec1Color, &vectorMesh);
+    vec1Mesh.drawVectors();
+
+    VectorBuilder vec2Mesh(vecTwo, vec2Color, &vectorMesh);
+    vec2Mesh.drawVectors();
+
+    VectorBuilder vec3Mesh(vecThree, vec3Color, &vectorMesh);
+    vec3Mesh.drawVectors();
+
 
 
     Mesh gridLineMeshBackground = gridRenderBackground.drawGrid();
@@ -147,8 +178,11 @@ int main()
 
 
     // Attribute 0 -> Position Attribute
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0);
+
+    glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)(3* sizeof(float)));
+    glEnableVertexAttribArray(1);
 
 
     // render loop
@@ -165,9 +199,9 @@ int main()
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
-        glUseProgram(shaderProgram);
+        glUseProgram(gridProgram);
 
-        glUniform4f(glGetUniformLocation(shaderProgram, "uColor"), 
+        glUniform4f(glGetUniformLocation(gridProgram, "uColor"), 
                                         gridConfigBackground.gridColor[0], 
                                         gridConfigBackground.gridColor[1], 
                                         gridConfigBackground.gridColor[2], 
@@ -175,7 +209,7 @@ int main()
         glBindVertexArray(VAO_bg);
         glDrawElements(GL_LINES, (GLsizei)gridLineMeshBackground.indices.size(), GL_UNSIGNED_INT, 0);
         
-        glUniform4f(glGetUniformLocation(shaderProgram, "uColor"), 
+        glUniform4f(glGetUniformLocation(gridProgram, "uColor"), 
                                         gridConfigForeground.gridColor[0], 
                                         gridConfigForeground.gridColor[1], 
                                         gridConfigForeground.gridColor[2], 
@@ -185,11 +219,13 @@ int main()
         glDrawElements(GL_LINES, (GLsizei)gridLineMeshForeground.indices.size(), GL_UNSIGNED_INT, 0);
 
 
-        glUniform4f(glGetUniformLocation(shaderProgram, "uColor"), 
+        glUniform4f(glGetUniformLocation(gridProgram, "uColor"), 
                                         1.0f, 
                                         1.0f, 
                                         1.0f, 
                                         1.0f);
+
+        glUseProgram(vectorProgram);
         glBindVertexArray(VAO_vec);
         glDrawElements(GL_LINES, vectorMesh.indices.size(), GL_UNSIGNED_INT, 0);
 
@@ -213,7 +249,8 @@ int main()
     glDeleteBuffers(1, &VBO_vec);
     glDeleteBuffers(1, &EBO_vec);
 
-    glDeleteProgram(shaderProgram);
+    glDeleteProgram(gridProgram);
+    glDeleteProgram(vectorProgram);
 
     // glfw: terminate, clearing all previously allocated GLFW resources.
     // ------------------------------------------------------------------

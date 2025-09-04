@@ -23,16 +23,21 @@
 class VectorBuilder
 {
     public:
-    explicit VectorBuilder(const Vector& vec1): 
-    mvec1 (vec1){
+    explicit VectorBuilder(const Vector& vec1, ColorRgba vecColor,  Mesh* vectorMesh = nullptr): 
+    mvec1 (vec1),
+    mvecColor (vecColor),
+    mvectorMesh (vectorMesh)
+    {
 
     }
 
-    Mesh drawVectors();
+    void drawVectors();
 
 
     private:
     Vector mvec1;
+    Mesh* mvectorMesh;
+    ColorRgba mvecColor;
 
 
 

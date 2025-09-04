@@ -82,49 +82,43 @@ Triangle arrowHeadAtTip(const Vector& v, float arrowLen, float arrowWidth){
 }
 
 
-Mesh VectorBuilder::drawVectors(){
+void VectorBuilder::drawVectors(){
+    if (!mvectorMesh) return;
 
-    Mesh vectorVisualizer;
 
     Triangle tipOfArrow = arrowHeadAtTip(mvec1,0.03, 0.03);
+    constexpr uint32_t kFloatsPerVertex = 7;
+    const uint32_t base = static_cast<uint32_t>(mvectorMesh->vertices.size() / kFloatsPerVertex);
 
-    vectorVisualizer.vertices.push_back(mvec1.tail[0]);
-    vectorVisualizer.vertices.push_back(mvec1.tail[1]);
-    vectorVisualizer.vertices.push_back(0.0f);
-
-    vectorVisualizer.vertices.push_back(mvec1.head[0]);
-    vectorVisualizer.vertices.push_back(mvec1.head[1]);
-    vectorVisualizer.vertices.push_back(0.0f);
-
-    vectorVisualizer.vertices.push_back(tipOfArrow.left[0]);
-    vectorVisualizer.vertices.push_back(tipOfArrow.left[1]);
-    vectorVisualizer.vertices.push_back(0.0f);
-    
-    vectorVisualizer.vertices.push_back(tipOfArrow.right[0]);
-    vectorVisualizer.vertices.push_back(tipOfArrow.right[1]);
-    vectorVisualizer.vertices.push_back(0.0f);
-
-    vectorVisualizer.vertices.push_back(tipOfArrow.tip[0]);
-    vectorVisualizer.vertices.push_back(tipOfArrow.tip[1]);
-    vectorVisualizer.vertices.push_back(0.0f);
-
-    // To draw the Vector
-    vectorVisualizer.indices.push_back(0);
-    vectorVisualizer.indices.push_back(1);
-
-    // To draw the Arrow head
-    vectorVisualizer.indices.push_back(4);
-    vectorVisualizer.indices.push_back(3);
-
-    vectorVisualizer.indices.push_back(3);
-    vectorVisualizer.indices.push_back(2);
-
-    vectorVisualizer.indices.push_back(2);
-    vectorVisualizer.indices.push_back(4);
-
-    return vectorVisualizer;
+    auto pushVC = [&](float x, float y, float z) {
+        mvectorMesh->vertices.push_back(x);
+        mvectorMesh->vertices.push_back(y);
+        mvectorMesh->vertices.push_back(z);
+        mvectorMesh->vertices.push_back(mvecColor.r);
+        mvectorMesh->vertices.push_back(mvecColor.g);
+        mvectorMesh->vertices.push_back(mvecColor.b);
+        mvectorMesh->vertices.push_back(mvecColor.a);
+    };
 
 
+    // 5 vertices: tail(0), head(1), left(2), right(3), tip(4)
+    pushVC(mvec1.tail[0],     mvec1.tail[1],     0.0f); // base+0
+    pushVC(mvec1.head[0],     mvec1.head[1],     0.0f); // base+1
+    pushVC(tipOfArrow.left[0],       tipOfArrow.left[1],       0.0f); // base+2
+    pushVC(tipOfArrow.right[0],      tipOfArrow.right[1],      0.0f); // base+3
+    pushVC(tipOfArrow.tip[0],        tipOfArrow.tip[1],        0.0f); // base+4
+
+        // Shaft (line)
+    mvectorMesh->indices.push_back(base + 0);
+    mvectorMesh->indices.push_back(base + 1);
+
+    // Arrowhead outline (lines)
+    mvectorMesh->indices.push_back(base + 4);
+    mvectorMesh->indices.push_back(base + 3);
+    mvectorMesh->indices.push_back(base + 3);
+    mvectorMesh->indices.push_back(base + 2);
+    mvectorMesh->indices.push_back(base + 2);
+    mvectorMesh->indices.push_back(base + 4);
 
 
 }
