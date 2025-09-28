@@ -17,5 +17,11 @@ struct ColorRgba{
     float a;
 };
 
+struct GLMesh {
+    GLuint vao = 0;
+    GLuint vbo = 0;
+    GLuint ebo = 0;
+};
+
 
 #endif // OGL_CORE_TYPES_H

@@ -11,7 +11,13 @@
 #include "grid_builders.h"
 #include "vector_builder.h"
 
+#include "vector_operations.h"
+
 #include "shader_utils.h"
+
+#include "imgui.h"
+#include "backends/imgui_impl_glfw.h"
+#include "backends/imgui_impl_opengl3.h"
 
 
 #include <iostream>
@@ -23,10 +29,40 @@ void processInput(GLFWwindow *window);
 const unsigned int SCR_WIDTH = 1920;
 const unsigned int SCR_HEIGHT = 1280;
 
+struct AppState {
+    Vector a, b, c;        // c = result
+    int  operation = 0;    // 0=Add, 1=Subtract, 2=Dot, 3=Cross
+    bool needsRecompute = true;
+};
+
+// a - b  == a + (-b) (keep tail aligned with a.tail)
+inline Vector vector_sub(Vector a, Vector b) {
+    Vector negB{ {b.tail[0], b.tail[1]},
+                 {2*b.tail[0]-b.head[0], 2*b.tail[1]-b.head[1]} };
+    return vector_addition(a, negB);
+}
+
+inline void recompute_result(AppState& S) {
+    switch (S.operation) {
+        case 0: S.c = vector_addition(S.a, S.b); break;
+        case 1: S.c = vector_sub(S.a, S.b);      break;
+        case 2: /* dot only shown in UI */       break;
+        case 3: /* cross only shown in UI */     break;
+    }
+}
+
+inline void rebuild_vector_mesh(const AppState& S, Mesh& vectorMesh) {
+    vectorMesh.vertices.clear();
+    vectorMesh.indices.clear();
+    VectorBuilder vbA(S.a,  {1,0,0,1}, &vectorMesh);     vbA.drawVectors();
+    VectorBuilder vbB(S.b,  {0,1,0,1}, &vectorMesh);     vbB.drawVectors();
+    VectorBuilder vbC(S.c,  {0.6f,0.9f,0,1}, &vectorMesh); vbC.drawVectors();
+}
 
 
 int main()
 {
+
     // GLFW initalize 
     glfwInit();
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -57,7 +93,18 @@ int main()
                 << std::endl;
         return -1;
     }
- 
+
+
+        // --- Dear ImGui init (PUT RIGHT AFTER GLEW INIT SUCCEEDS)
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO(); (void)io;
+    // io.ConfigFlags |= ImGuiConfigFlags_DockingEnable; // optional
+    ImGui::StyleColorsDark();
+
+    ImGui_ImplGlfw_InitForOpenGL(window, true);
+    ImGui_ImplOpenGL3_Init("#version 330");
+    
 
     // Initate Shader Program
     // -------------------------------------------------------------
@@ -86,25 +133,8 @@ int main()
 
     };
 
-    Vector vecOne{
-        .tail = {0.0f, 0.0f},
-        .head = {0.04f, 0.5f}
-    };
 
-    Vector vecTwo{
-        .tail = {0.0f, 0.0f},
-        .head = {0.05f, 0.2f}
-    };
-
-
-
-    Vector vecThree{
-        .tail = {vecOne.tail[0] + vecTwo.tail[0], vecOne.tail[1] + vecTwo.tail[1]},
-        .head = {vecOne.head[0] + vecTwo.head[0], vecOne.head[1] + vecTwo.head[1]},
-    };
-
-
-
+    
 
 
     GridBuilder gridRenderBackground(gridConfigBackground);
@@ -116,15 +146,13 @@ int main()
     ColorRgba vec3Color{0.6f, 0.9f, 0.0f, 1.0f};
 
 
-    VectorBuilder vec1Mesh(vecOne, vec1Color, &vectorMesh);
-    vec1Mesh.drawVectors();
 
-    VectorBuilder vec2Mesh(vecTwo, vec2Color, &vectorMesh);
-    vec2Mesh.drawVectors();
-
-    VectorBuilder vec3Mesh(vecThree, vec3Color, &vectorMesh);
-    vec3Mesh.drawVectors();
-
+    AppState S;
+    S.a = {{0.0f,0.0f}, {0.04f,0.5f}};
+    S.b = {{0.0f,0.0f}, {0.05f,0.2f}};
+    S.operation = 0; // add
+    recompute_result(S);
+    rebuild_vector_mesh(S, vectorMesh);
 
 
     Mesh gridLineMeshBackground = gridRenderBackground.drawGrid();
@@ -184,6 +212,9 @@ int main()
     glVertexAttribPointer(1, 4, GL_FLOAT, GL_FALSE, 7 * sizeof(float), (void*)(3* sizeof(float)));
     glEnableVertexAttribArray(1);
 
+    const float MIN_V = -1.0f;
+    const float MAX_V =  1.0f;
+
 
     // render loop
     // -------------------------------------------------------------------------------
@@ -191,6 +222,53 @@ int main()
     {
 
         processInput(window);
+
+
+        // --- ImGui begin-frame (PUT AT TOP OF LOOP)
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplGlfw_NewFrame();
+        ImGui::NewFrame();
+
+        ImGui::Begin("Vector Ops");
+        S.needsRecompute |= ImGui::SliderFloat2("A tail", S.a.tail.data(), MIN_V, MAX_V);
+        S.needsRecompute |= ImGui::SliderFloat2("A head", S.a.head.data(), MIN_V, MAX_V);
+        ImGui::Separator();
+        S.needsRecompute |= ImGui::SliderFloat2("B tail", S.b.tail.data(), MIN_V, MAX_V);
+        S.needsRecompute |= ImGui::SliderFloat2("B head", S.b.head.data(), MIN_V, MAX_V);
+        ImGui::Separator();
+        const char* ops[] = {"Add", "Subtract", "Dot", "Cross"};
+        S.needsRecompute |= ImGui::Combo("Operation", &S.operation, ops, IM_ARRAYSIZE(ops));
+
+        // Scalar outputs (still inside the window)
+        float ax = S.a.head[0] - S.a.tail[0], ay = S.a.head[1] - S.a.tail[1];
+        float bx = S.b.head[0] - S.b.tail[0], by = S.b.head[1] - S.b.tail[1];
+        if (S.operation == 2) ImGui::Text("Dot(A,B) = %.4f", ax*bx + ay*by);
+        if (S.operation == 3) ImGui::Text("Cross(A,B) z = %.4f", ax*by - ay*bx);
+        ImGui::End();
+
+        // Recompute + reupload vector buffers only when dirty
+        if (S.needsRecompute) {
+            recompute_result(S);
+            rebuild_vector_mesh(S, vectorMesh);
+
+            glBindVertexArray(VAO_vec);
+            glBindBuffer(GL_ARRAY_BUFFER, VBO_vec);
+            glBufferData(GL_ARRAY_BUFFER,
+                         vectorMesh.vertices.size() * sizeof(float),
+                         vectorMesh.vertices.data(),
+                         GL_DYNAMIC_DRAW);
+
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, EBO_vec);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                         vectorMesh.indices.size() * sizeof(uint32_t),
+                         vectorMesh.indices.data(),
+                         GL_DYNAMIC_DRAW);
+
+            S.needsRecompute = false;
+        }
+
+
+
 
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
@@ -229,6 +307,13 @@ int main()
         glBindVertexArray(VAO_vec);
         glDrawElements(GL_LINES, vectorMesh.indices.size(), GL_UNSIGNED_INT, 0);
 
+
+        ImGui::Render();
+        int display_w, display_h;
+        glfwGetFramebufferSize(window, &display_w, &display_h);
+        glViewport(0, 0, display_w, display_h);
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+
         glfwSwapBuffers(window);
         glfwPollEvents();
     }
@@ -251,6 +336,10 @@ int main()
 
     glDeleteProgram(gridProgram);
     glDeleteProgram(vectorProgram);
+
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
 
     // glfw: terminate, clearing all previously allocated GLFW resources.
     // ------------------------------------------------------------------
